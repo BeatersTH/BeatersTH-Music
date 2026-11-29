@@ -1,0 +1,9 @@
+name = "beatersth-music"
+compatibility_date = "2026-11-28"
+pages_build_output_dir = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "beatersth-music"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
