@@ -5,5 +5,5 @@ pages_build_output_dir = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "beatersth-music"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "0a83f530-6938-4359-93c7-2b9d9681a398"
 migrations_dir = "migrations"
