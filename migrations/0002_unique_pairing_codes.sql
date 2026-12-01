@@ -1,0 +1,1 @@
+-- ป้องกัน hash ของรหัสจับคู่ซ้ำ แม้รหัสเดิมจะถูกใช้หรือยกเลิกไปแล้ว\nCREATE UNIQUE INDEX IF NOT EXISTS pairing_code_hash_unique ON pairing_codes(code_hash);\n

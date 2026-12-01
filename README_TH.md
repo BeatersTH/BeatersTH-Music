@@ -1,33 +1,41 @@
-# BeatersTH Music — Cloudflare Pages
+# BeatersTH Music — ระบบสมาชิกและเชื่อมต่อ Router
 
-ชุดเว็บไซต์ต้นแบบสำหรับ Cloudflare Pages + Pages Functions + D1
+## ระบบที่มีในต้นแบบ
+- สมัครสมาชิกด้วย Username และ Password
+- เข้าสู่ระบบด้วย Session Cookie แบบ HttpOnly
+- หน้าเมนูหลังเข้าสู่ระบบ
+- สร้างรหัสจับคู่แอดออน 6 หลัก ใช้ครั้งเดียว หมดอายุใน 5 นาที
+- API สำหรับแอดออน: `POST /api/v1/pairing/claim` ส่ง `{ "code":"123456", "device_name":"BeatersTH Router" }`
+- จัดการคลังเพลงเบื้องต้น
 
-## ข้อควรรู้
-- ยังไม่มี public URL จนกว่าจะ deploy เข้า Cloudflare account ของเจ้าของโปรเจกต์
-- เว็บไซต์นี้เป็นศูนย์จัดการคลังเพลง/คิว/สถานะ API ให้ตรงกับ endpoint ที่ `musicBridge.js` เรียก
-- API นี้จัดเก็บ metadata และคำสั่งเท่านั้น ยังไม่ได้ส่งเสียงเพลงเข้า Minecraft โดยตรง และยังต้องพัฒนาตัวเชื่อม playback/การแปลง HNBit ฝั่งแอดออนแยกต่างหาก
-- `BTHRT_API_KEY` เป็น secret ฝั่ง Cloudflare; อย่าใส่คีย์จริงลงในไฟล์โค้ดหรือ Git
+## ติดตั้ง Cloudflare Pages
+1. อัปโหลดโฟลเดอร์นี้ขึ้น GitHub
+2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git
+3. เลือก repository นี้, Framework preset = None, Build command เว้นว่าง, Build output directory = `public`
+4. สร้าง D1 database ชื่อ `beatersth-music`
+5. ตั้งค่า Binding ใน Pages project: Variable name `DB`, เลือก D1 database ที่สร้าง
+6. รัน SQL ใน `migrations/0001_init.sql` ผ่าน D1 Console
+7. Deploy ใหม่
 
-## Deploy ผ่าน Cloudflare Dashboard (ไม่ต้องใช้คำสั่ง)
-1. แตก ZIP นี้ แล้วอัปโหลดโฟลเดอร์โปรเจกต์ไป GitHub เป็น repository ใหม่ (เช่น `beatersth-music`).
-2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git.
-3. เลือก repository นี้; Build command เว้นว่าง; Build output directory ใส่ `public`.
-4. สร้าง D1 database ชื่อ `beatersth-music` ในเมนู Storage & databases → D1.
-5. เปิด D1 → Console แล้วรัน SQL ใน `migrations/0001_init.sql`.
-6. ใน Pages project → Settings → Bindings → Add D1 database binding: Variable name `DB`, เลือกฐานข้อมูลที่สร้างไว้.
-7. Settings → Variables and Secrets → Add secret: `BTHRT_API_KEY` ตั้งคีย์ยาวแบบสุ่มที่คาดเดายาก.
-8. Deploy ใหม่ แล้วเปิด `https://ชื่อโปรเจกต์.pages.dev` และกรอก API Key
+## สำคัญก่อนใช้งานจริง
+- นี่คือโครงระบบเริ่มต้น ยังไม่ใช่ระบบ production ที่ผ่านการตรวจสอบความปลอดภัยเต็มรูปแบบ
+- ควรเปลี่ยนการแฮชรหัสผ่านเป็น PBKDF2/Argon2 พร้อม rate limiting, CSRF protection, account recovery และระบบยืนยันอีเมลก่อนเปิดให้สาธารณะ
+- การจับคู่ตอนนี้เป็น API ฝั่งแอดออน: ต้องพัฒนา BeatersTH Router ให้มีเมนูรับรหัสและเรียก `POST /api/v1/pairing/claim` จากนั้นเก็บ device token อย่างปลอดภัย
+- การจับคู่สำเร็จยังไม่ทำให้เสียงเล่นใน Minecraft; ต้องพัฒนาช่องทางส่งคำสั่งและระบบเสียงแยกต่างหาก
+- Role เริ่มต้นเป็น `user`; การตั้ง Owner ต้องทำผ่านการจัดการฐานข้อมูลโดยผู้ดูแล ไม่เปิดให้ผู้สมัครกำหนดเอง
 
-## สำคัญ: binding
-`wrangler.toml` มี placeholder `database_id` เพื่อใช้กับ Wrangler CLI เท่านั้น หาก deploy ผ่าน Dashboard ให้ตั้ง binding `DB` ตามข้อ 6; หากใช้ Wrangler ให้แทน `REPLACE_WITH_YOUR_D1_DATABASE_ID` ด้วย ID จริงก่อน deploy.
+## ปรับปรุงอายุรหัสและป้องกันรหัสซ้ำ
+- รหัสไม่มีเวลาหมดอายุ 5 นาทีแล้ว จะใช้ได้จนกว่าจะจับคู่สำเร็จหรือปิดหน้าเว็บ
+- เมื่อปิดหน้าเว็บ ระบบจะส่งคำขอยกเลิกรหัสที่ยังไม่ถูกใช้ (เป็น best-effort หากอินเทอร์เน็ตหลุดหรือเบราว์เซอร์ถูกปิดแบบบังคับ คำขออาจส่งไม่สำเร็จ)
+- เพิ่ม unique index ที่ฐานข้อมูล และสุ่มรหัสใหม่เมื่อพบรหัสชนกัน จึงไม่ออกเลขซ้ำกับรหัสที่เคยสร้างไว้ในฐานข้อมูล
+- สำหรับฐานข้อมูลเดิม ให้รัน SQL ใน `migrations/0002_unique_pairing_codes.sql` เพิ่มจาก migration แรก
 
-## API ที่มี
-- `POST /api/v1/routers`
-- `GET /api/v1/routers`
-- `GET /api/v1/status`
-- `GET/POST /api/v1/songs`, `DELETE /api/v1/songs/:id`
-- `GET/POST /api/v1/queue`
-- `POST /api/v1/command` (`resume`, `pause`, `next`)
-- `POST /api/v1/volume`
 
-ทุก endpoint ต้องส่ง header `X-API-Key` ยกเว้น OPTIONS
+## v1.5.0 — Device Pairing API + Heartbeat
+- `POST /api/v1/pairing/claim` แลกรหัส 6 หลักเป็น device token (ใช้ได้ครั้งเดียว)
+- `POST /api/v1/device/heartbeat` ส่ง `Authorization: Bearer <device_token>` เพื่ออัปเดตออนไลน์
+- `POST /api/v1/device/disconnect` ตั้งสถานะออฟไลน์
+- `GET /api/v1/routers` แสดงสถานะและเวลา heartbeat ล่าสุด โดยไม่เปิดเผย device token
+- รัน `migrations/0003_router_heartbeat.sql` ใน D1 Console ก่อน Deploy รุ่นนี้
+
+**ข้อจำกัดสำคัญ:** Minecraft Bedrock บน Android/iOS/Windows client ไม่รองรับ HTTP request จาก Script API ทั่วไป; `@minecraft/server-net` ใช้กับ Dedicated Server เท่านั้น ดังนั้น API นี้รองรับการจับคู่/heartbeat เมื่อมีตัวเชื่อมต่อฝั่ง Dedicated Server แต่ยังไม่ทำให้ Add-On บนมือถือออนไลน์เอง และการจับคู่ยังไม่ส่งเสียง/คิวเพลงเข้า Jukebox โดยอัตโนมัติ
